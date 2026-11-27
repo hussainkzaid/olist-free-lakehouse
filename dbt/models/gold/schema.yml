@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: fact_sales
+    description: "One row per order item. Revenue = SUM(gross_amount)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [order_id, order_item_id]
+      - dbt_utils.expression_is_true:
+          expression: "price >= 0 and freight_value >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "review_score is null or review_score between 1 and 5"
+      - elementary.volume_anomalies:
+          timestamp_column: source_ingested_at
+          config: {severity: warn}
+    columns:
+      - name: order_date_key
+        data_tests:
+          - not_null
+          - relationships: {to: ref('dim_date'), field: date_key}
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships: {to: ref('dim_customer'), field: customer_key}
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships: {to: ref('dim_product'), field: product_key}
+      - name: store_key
+        data_tests:
+          - not_null
+          - relationships: {to: ref('dim_store'), field: store_key}
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              values: [created, approved, invoiced, processing, shipped, delivered, canceled, unavailable]
+      - name: gross_amount
+        description: price + freight_value
+      - name: is_late
+        description: "true when delivered after the promised date; null while not delivered"
+
+  - name: dim_customer
+    description: "One row per real person (customer_unique_id)"
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests: [not_null]
+
+  - name: dim_store
+    description: "Sellers act as stores (Olist is a marketplace)"
+    columns:
+      - name: store_key
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: v_sales
+    description: "Fact + all dimensions, for dashboards and analysts"

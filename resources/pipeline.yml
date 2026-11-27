@@ -1,0 +1,16 @@
+resources:
+  pipelines:
+    olist_pipeline:
+      name: olist-bronze-silver
+      catalog: ${var.catalog}
+      schema: silver            # default schema; tables name their own schema (bronze.* / silver.*)
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        olist.catalog: ${var.catalog}
+      libraries:
+        - file:
+            path: ../src/pipeline/bronze.py
+        - file:
+            path: ../src/pipeline/silver.py

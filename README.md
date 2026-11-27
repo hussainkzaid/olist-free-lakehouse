@@ -1,0 +1,169 @@
+# Olist Free Lakehouse: Cloud Retail Data Lake & Warehouse (DEPI Project 3)
+
+An end-to-end data platform for the [Olist Brazilian e-commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce),
+built with free tools only: **no Azure, no credit card, $0 to run**. It covers the full brief (data lake zones,
+PySpark, serverless SQL, star schema, warehouse, data quality, access control, monitoring, Delta + Z-order) and adds
+incremental loading, CI/CD and an AI model that predicts late deliveries.
+
+![Architecture](docs/architecture.png)
+
+Every tool in the stack, by layer: [`docs/full_tool_stack.png`](docs/full_tool_stack.png)
+
+The illustrated guide in [`docs/Project3_Free_Lakehouse_Guide.pdf`](docs/Project3_Free_Lakehouse_Guide.pdf) explains every part with diagrams
+and charts.
+
+## How it works
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| 1. Ingest | Olist CSVs downloaded with the Kaggle API (history) + a simulator that drops ~300 new orders as JSON every day | `scripts/download_data.py`, `src/ingest/simulate_orders.py`, `scripts/upload_raw.sh` |
+| 2. Bronze | Auto Loader copies only new files into tables, unchanged (all text + source file + load time) | `src/pipeline/bronze.py` |
+| 3. Silver | Lakeflow declarative pipeline: types, trimming, de-duplication, **expectations**; failing rows go to `quarantine_*` tables | `src/pipeline/silver.py` |
+| 4. Gold | dbt builds the star schema (incremental `fact_sales` merge) and runs 25+ tests | `dbt/` |
+| 5. Serve | SQL views, analytical queries (window functions, CTEs), dashboard, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/`, `docs/genie_setup.md`, `app/` |
+| 6. Monitor | Row counts / quarantine % per run (`gold.dq_summary`), job e-mails, Elementary data-health report on GitHub Pages, daily Slack summary | `src/pipeline/dq_summary.py`, `src/ops/notify_slack.py`, `.github/workflows/data-health-report.yml` |
+| 7. Predict | Late-delivery model with Brazilian holiday features (MLflow + Unity Catalog registry), daily scoring of open orders with reasons, weekly drift check (PSI + Evidently report) | `src/ml/` |
+| 8. Operate | One Lakeflow Job runs it all daily; Unity Catalog grants; GitHub Actions tests and deploys with Asset Bundles | `databricks.yml`, `resources/`, `.github/workflows/` |
+
+### Azure → free replacements
+
+| Brief (Azure) | This project |
+| --- | --- |
+| ADLS Gen2 raw / processed / curated | Unity Catalog volume `landing.raw` + schemas `bronze` / `silver` / `gold` |
+| Synapse Spark notebooks | Serverless PySpark (Lakeflow pipeline + Python tasks) |
+| Synapse serverless SQL, external tables, views | SQL warehouse, views in `gold` |
+| Dedicated SQL pool | Gold Delta tables built by dbt |
+| Synapse / Data Factory pipelines + monitoring | Lakeflow Jobs (schedule, retries, e-mail alerts) |
+| Azure RBAC | Unity Catalog `GRANT`s (`src/setup/01_grants.sql`) |
+| Delta Lake + Z-order (optional) | All tables are Delta; dbt runs `OPTIMIZE ... ZORDER BY (product_key, store_key)` on `fact_sales` |
+| Power BI | Databricks dashboard + Streamlit app + Genie |
+
+## Data model
+
+`fact_sales` (one row per order item) + `dim_date`, `dim_customer` (one row per real person, `customer_unique_id`),
+`dim_product`, `dim_store`. **Olist is a marketplace with no shops, so each seller is a "store".**
+Revenue = `SUM(gross_amount)` where `gross_amount = price + freight_value`.
+
+## Repository layout
+
+```
+databricks.yml                 Asset Bundle (variables, targets)
+resources/pipeline.yml         Lakeflow pipeline: bronze + silver
+resources/jobs.yml             daily job + weekly model training job
+src/setup/                     catalog, schemas, volume, grants (run once)
+src/ingest/simulate_orders.py  daily JSON order simulator
+src/pipeline/                  bronze.py, silver.py (expectations + quarantine), dq_summary.py
+dbt/                           gold star schema, tests, Elementary
+src/ml/                        features, br_holidays, modeling, train, score, monitor_drift, local_gold (pandas gold for laptops/CI)
+src/ops/notify_slack.py        daily Slack summary
+app/                           Streamlit app (demo mode + live Databricks mode)
+scripts/                       download_data.py (Kaggle API), upload_raw.sh
+sql/                           views, analysis queries, alert queries
+dashboards/README.md           dashboard build sheet
+tests/                         pytest (runs on a 3,000-order sample in tests/fixtures)
+.github/workflows/             CI, deploy, data-health report
+docs/                          architecture + full tool stack diagrams, illustrated guide, Genie setup
+```
+
+## Set it up (about 1 hour)
+
+You need: a free [Databricks Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition) account, a GitHub account,
+Python 3.10+, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html).
+
+1. **Sign in to the CLI**: `databricks auth login --host https://<your-workspace>.cloud.databricks.com`
+2. **Create the catalog, schemas and volume**: open the SQL editor and run `src/setup/00_setup.sql`.
+   If your workspace does not allow `CREATE CATALOG`, use the built-in `workspace` catalog instead
+   (replace `olist` in the setup SQL, and add `--var="catalog=workspace"` to every bundle command below).
+3. **Get and upload the data**: `pip install kaggle && python scripts/download_data.py data/raw` (needs `~/.kaggle/kaggle.json`,
+   or download the zip from Kaggle by hand), then `scripts/upload_raw.sh data/raw`
+4. **Find your SQL warehouse ID**: SQL Warehouses > your warehouse > Connection details (the last part of the HTTP path).
+5. **Deploy**: `databricks bundle deploy -t dev --var="warehouse_id=<ID>" --var="notification_email=<you@mail>"`
+6. **Train the first model** (the daily job's scoring task needs a champion model):
+   `databricks bundle run olist_train_model -t dev --var="warehouse_id=<ID>"`
+   The first run needs gold tables, so run step 7 once first, then this, then step 7 again.
+7. **Run the pipeline**: `databricks bundle run olist_daily -t dev --var="warehouse_id=<ID>"`
+8. **Finish in the UI**: run `sql/01_views.sql`, build the dashboard from `dashboards/README.md`,
+   create the alerts in `sql/03_alerts.sql`, apply `src/setup/01_grants.sql`, set up Genie with `docs/genie_setup.md`,
+   then unpause both job schedules.
+9. **Publish the app** (optional, free): share.streamlit.io > New app > this repo > `app/streamlit_app.py`. It runs in
+   demo mode at once; add the secrets from `app/.streamlit/secrets.toml.example` for live data.
+
+### GitHub Actions secrets
+
+`DATABRICKS_HOST`, `DATABRICKS_TOKEN` (User settings > Developer > Access tokens), `DATABRICKS_WAREHOUSE_ID`,
+`DATABRICKS_HTTP_PATH`, `NOTIFICATION_EMAIL`, `SLACK_WEBHOOK_URL` (free Slack incoming webhook, optional). CI (lint + tests +
+dbt parse) works without them; deploy, the data-health report and the Slack summary need them. Enable GitHub Pages (Settings > Pages > Source: GitHub Actions) for the report.
+
+## Run it on a laptop (no Databricks needed)
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q                                           # 18 tests on the bundled sample
+streamlit run app/streamlit_app.py                  # the app in demo mode (pip install -r app/requirements.txt)
+python src/ml/monitor_drift.py --local-csv /path/to/olist_csvs --reference-end 2018-01-01 --current-start 2018-06-01
+python src/ml/train.py --local-csv /path/to/olist_csvs --no-mlflow
+python src/ingest/simulate_orders.py --raw-dir <folder with table sub-folders> --out-dir /tmp/sim --orders 50
+```
+
+`src/ml/local_gold.py` builds the gold tables in pandas from the CSVs, which lets the BI and AI people work
+before the real gold tables exist.
+
+## What the data shows (computed from the full dataset)
+
+- 99,441 orders (Sep 2016 to Oct 2018), 96,096 real customers, 3,095 sellers, 15.84M BRL revenue.
+- **8.1%** of delivered orders arrive late; late orders average **2.57** review stars vs **4.29** on time.
+- Lateness comes in waves: 14.3% in Nov 2017 (Black Friday), 16–21% in Feb–Mar 2018.
+- Quality issues the pipeline handles: 1,000,163 geolocation rows → 19,015 zip prefixes (261,831 exact duplicates),
+  814 repeated review ids, 610 products without a category, 2,965 orders never delivered.
+
+## AI model: late-delivery risk
+
+- **Label**: delivered after the promised date. **Unit**: one order.
+- **Features**: promised days, customer–seller distance, freight/price, size and weight, states, main category,
+  payment, seller's past late rate, orders in the previous 7 days, late share of deliveries completed in the
+  previous 30 days (network and customer state), and Brazilian holidays (national holidays before the promised date,
+  days to the next holiday, Black Friday window). Every feature uses only information known at purchase time.
+- **Validation**: split by time (train < Apr 2018, validate Apr–May 2018, test Jun–Aug 2018), never shuffled.
+- **Candidates**: logistic regression and gradient boosting; the winner is chosen on the validation window.
+- **Result on the unseen test months** (local run on the full dataset): logistic regression wins.
+  ROC-AUC **0.71**; the riskiest 10% of orders contain **23%** of the late deliveries (2.3× better than random).
+  The holiday features added a small gain (top-10% recall 22.0% → 22.8%).
+  Boosted trees overfit the 2018 waves (test ROC-AUC 0.52), which is why the selection step matters.
+- **Output**: `gold.order_delivery_risk` with `risk_score`, `risk_band` (low/medium/high) and the top 3 reasons.
+  Scores are ranking scores (the model is trained with balanced class weights), not calibrated probabilities.
+- **Drift monitoring**: every week `monitor_drift.py` compares recent orders with the year before using PSI per
+  feature (and an Evidently HTML report saved to `/Volumes/olist/landing/raw/reports/`), writing `gold.model_drift`.
+  On the real data it flags `promised_days` (Olist promised faster deliveries in 2018), a reason to retrain.
+- Honest limit: lateness here is driven a lot by events outside the data (strikes, peak seasons), so expect a
+  useful ranking, not precise predictions. Retrain weekly with the `olist_train_model` job.
+
+## Team plan (1 week, 6 people)
+
+| Person | Role | Owns |
+| --- | --- | --- |
+| P1 | Lead + platform | workspace, Unity Catalog, GitHub, CI/CD, jobs, Slack (`databricks.yml`, `resources/`, `.github/`, `src/ops/`) |
+| P2 | Ingestion | upload, Auto Loader, simulator (`src/ingest/`, `src/pipeline/bronze.py`) |
+| P3 | Silver + quality | pipeline, expectations, quarantine, Elementary (`src/pipeline/silver.py`, `dq_summary.py`) |
+| P4 | Gold (dbt) | star schema, tests, docs (`dbt/`) |
+| P5 | BI + SQL | views, queries, dashboard, alerts, Genie, Streamlit app (`sql/`, `dashboards/`, `app/`) |
+| P6 | AI model | features, holidays, training, scoring, drift (`src/ml/`) |
+
+Day 1 contracts are already written: silver columns in `src/pipeline/silver.py`, gold columns in `dbt/models/gold/`.
+The day-by-day schedule is on pages 10–11 of the guide.
+
+## Notes and known limits
+
+- The Databricks parts (pipeline, dbt, jobs) are written for Databricks Free Edition and serverless compute but
+  were not run against a live workspace while being written; the Python logic (simulator, features, holidays,
+  model, drift, app data, Slack message) is tested with `pytest`. Streamlit, Evidently, Kaggle and the Databricks
+  SQL connector were not installed where this was built, so those calls are written to their documented APIs. Expect small fixes on the first deploy. Common ones: pick the right catalog (step 2) and the
+  warehouse ID (step 4).
+- Free Edition limits: one 2X-Small SQL warehouse, up to 5 concurrent job tasks, serverless only, and inactive
+  accounts may be deleted, so keep everything in this repo.
+- `fact_sales` loads incrementally (merge on `order_id, order_item_id`); a review that arrives later than its order
+  is picked up on the next full refresh (`dbt build --full-refresh`).
+
+## Data licence
+
+Olist dataset by Olist and André Sionek, published on Kaggle under CC BY-NC-SA 4.0. The 3,000-order sample in
+`tests/fixtures/` is a subset of it, used for tests only.

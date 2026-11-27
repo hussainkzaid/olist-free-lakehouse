@@ -1,0 +1,48 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Unit tests (simulator, features, model on a 3,000-order sample)
+        run: pytest -q
+
+  dbt-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install "dbt-databricks>=1.8,<2.0"
+      - name: Compile-check dbt models without a warehouse
+        working-directory: dbt
+        env:
+          DATABRICKS_HOST: https://example.cloud.databricks.com
+          DATABRICKS_HTTP_PATH: /sql/1.0/warehouses/placeholder
+          DATABRICKS_TOKEN: placeholder
+        run: |
+          mkdir -p ~/.dbt && cp profiles.example.yml ~/.dbt/profiles.yml
+          dbt deps && dbt parse
+
+  bundle-validate:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Validate bundle
+        if: ${{ env.DATABRICKS_TOKEN != '' }}
+        run: databricks bundle validate -t dev --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}"

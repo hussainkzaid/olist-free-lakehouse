@@ -1,0 +1,22 @@
+name: Deploy to Databricks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy-prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Deploy job, pipeline and code (prod target)
+        run: |
+          databricks bundle deploy -t prod \
+            --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}" \
+            --var="notification_email=${{ secrets.NOTIFICATION_EMAIL }}"

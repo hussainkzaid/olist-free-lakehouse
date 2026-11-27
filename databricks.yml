@@ -1,0 +1,27 @@
+# Databricks Asset Bundle: deploys the whole platform with one command
+#   databricks bundle deploy -t dev
+#   databricks bundle run olist_daily -t dev
+bundle:
+  name: olist_free_lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every schema (landing, bronze, silver, gold, ml)
+    default: olist
+  warehouse_id:
+    description: ID of your SQL warehouse (SQL Warehouses > your warehouse > Connection details)
+  notification_email:
+    description: Where failure e-mails go
+    default: you@example.com
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
