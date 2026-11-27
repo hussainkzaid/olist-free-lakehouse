@@ -7,7 +7,7 @@ CREATE CATALOG IF NOT EXISTS olist COMMENT 'Olist free lakehouse (DEPI Project 3
 CREATE SCHEMA IF NOT EXISTS olist.landing COMMENT 'Raw files: CSV + simulated JSON';
 CREATE SCHEMA IF NOT EXISTS olist.bronze  COMMENT 'Exact copies of source files (Auto Loader)';
 CREATE SCHEMA IF NOT EXISTS olist.silver  COMMENT 'Cleaned, typed, de-duplicated tables + quarantine';
-CREATE SCHEMA IF NOT EXISTS olist.gold    COMMENT 'Star schema built and tested by dbt';
+CREATE SCHEMA IF NOT EXISTS olist.gold    COMMENT 'Star schema built and tested by src/gold/build_gold.py (Spark SQL)';
 CREATE SCHEMA IF NOT EXISTS olist.ml      COMMENT 'Registered models and model outputs';
 
 CREATE VOLUME IF NOT EXISTS olist.landing.raw COMMENT 'Upload the 9 Olist CSVs here, one folder per table';

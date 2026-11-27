@@ -19,9 +19,9 @@ and charts.
 | 1. Ingest | Olist CSVs downloaded with the Kaggle API (history) + a simulator that drops ~300 new orders as JSON every day | `scripts/download_data.py`, `src/ingest/simulate_orders.py`, `scripts/upload_raw.sh` |
 | 2. Bronze | Auto Loader copies only new files into tables, unchanged (all text + source file + load time) | `src/pipeline/bronze.py` |
 | 3. Silver | Lakeflow declarative pipeline: types, trimming, de-duplication, **expectations**; failing rows go to `quarantine_*` tables | `src/pipeline/silver.py` |
-| 4. Gold | dbt builds the star schema (incremental `fact_sales` merge) and runs 25+ tests | `dbt/` |
-| 5. Serve | SQL views, analytical queries (window functions, CTEs), dashboard, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/`, `docs/genie_setup.md`, `app/` |
-| 6. Monitor | Row counts / quarantine % per run (`gold.dq_summary`), job e-mails, Elementary data-health report on GitHub Pages, daily Slack summary | `src/pipeline/dq_summary.py`, `src/ops/notify_slack.py`, `.github/workflows/data-health-report.yml` |
+| 4. Gold | Spark SQL builds the star schema (incremental `fact_sales` MERGE), Z-orders it and runs 23 data tests (results in `gold.test_results`) | `src/gold/build_gold.py` |
+| 5. Serve | SQL views, analytical queries (window functions, CTEs), Databricks dashboard, Power BI report, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/`, `docs/powerbi_setup.md`, `docs/genie_setup.md`, `app/` |
+| 6. Monitor | Row counts / quarantine % per run (`gold.dq_summary`), test results and table freshness on the dashboard's Data health page, job e-mails, 3 SQL alerts, optional daily Slack summary | `src/pipeline/dq_summary.py`, `sql/`, `src/ops/notify_slack.py`, `.github/workflows/daily-summary.yml` |
 | 7. Predict | Late-delivery model with Brazilian holiday features (MLflow + Unity Catalog registry), daily scoring of open orders with reasons, weekly drift check (PSI + Evidently report) | `src/ml/` |
 | 8. Operate | One Lakeflow Job runs it all daily; Unity Catalog grants; GitHub Actions tests and deploys with Asset Bundles | `databricks.yml`, `resources/`, `.github/workflows/` |
 
@@ -32,11 +32,11 @@ and charts.
 | ADLS Gen2 raw / processed / curated | Unity Catalog volume `landing.raw` + schemas `bronze` / `silver` / `gold` |
 | Synapse Spark notebooks | Serverless PySpark (Lakeflow pipeline + Python tasks) |
 | Synapse serverless SQL, external tables, views | SQL warehouse, views in `gold` |
-| Dedicated SQL pool | Gold Delta tables built by dbt |
+| Dedicated SQL pool | Gold Delta tables built with Spark SQL (`src/gold/build_gold.py`) |
 | Synapse / Data Factory pipelines + monitoring | Lakeflow Jobs (schedule, retries, e-mail alerts) |
 | Azure RBAC | Unity Catalog `GRANT`s (`src/setup/01_grants.sql`) |
-| Delta Lake + Z-order (optional) | All tables are Delta; dbt runs `OPTIMIZE ... ZORDER BY (product_key, store_key)` on `fact_sales` |
-| Power BI | Databricks dashboard + Streamlit app + Genie |
+| Delta Lake + Z-order (optional) | All tables are Delta; `build_gold.py` runs `OPTIMIZE ... ZORDER BY (product_key, store_key)` on `fact_sales` |
+| Power BI | Power BI Desktop (free) on the gold tables, plus a Databricks dashboard, Streamlit app and Genie |
 
 ## Data model
 
@@ -49,20 +49,21 @@ Revenue = `SUM(gross_amount)` where `gross_amount = price + freight_value`.
 ```
 databricks.yml                 Asset Bundle (variables, targets)
 resources/pipeline.yml         Lakeflow pipeline: bronze + silver
-resources/jobs.yml             daily job + weekly model training job
+resources/jobs.yml             daily job + weekly model training job (Python tasks run scripts from the volume)
 src/setup/                     catalog, schemas, volume, grants (run once)
 src/ingest/simulate_orders.py  daily JSON order simulator
 src/pipeline/                  bronze.py, silver.py (expectations + quarantine), dq_summary.py
-dbt/                           gold star schema, tests, Elementary
+src/gold/build_gold.py         gold star schema (Spark SQL), incremental MERGE, Z-order, 23 data tests
+src/ml_job/olist_ml_job.py     src/ml/ bundled into one file for the job (scripts/bundle_ml.py)
 src/ml/                        features, br_holidays, modeling, train, score, monitor_drift, local_gold (pandas gold for laptops/CI)
 src/ops/notify_slack.py        daily Slack summary
 app/                           Streamlit app (demo mode + live Databricks mode)
-scripts/                       download_data.py (Kaggle API), upload_raw.sh
+scripts/                       download_data.py (Kaggle API), upload_raw.sh, upload_code.cmd/.sh, bundle_ml.py
 sql/                           views, analysis queries, alert queries
 dashboards/README.md           dashboard build sheet
 tests/                         pytest (runs on a 3,000-order sample in tests/fixtures)
-.github/workflows/             CI, deploy, data-health report
-docs/                          architecture + full tool stack diagrams, illustrated guide, Genie setup
+.github/workflows/             CI (lint + tests), deploy (on every push to main), daily Slack summary
+docs/                          architecture + full tool stack diagrams, illustrated guide, Power BI and Genie setup
 ```
 
 ## Set it up (about 1 hour)
@@ -87,22 +88,23 @@ Python 3.10+, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli
    The first run needs gold tables, so run step 7 once first, then this, then step 7 again.
 7. **Run the pipeline**: `databricks bundle run olist_daily -t dev --var="warehouse_id=<ID>"`
 8. **Finish in the UI**: run `sql/01_views.sql`, build the dashboard from `dashboards/README.md`,
-   create the alerts in `sql/03_alerts.sql`, apply `src/setup/01_grants.sql`, set up Genie with `docs/genie_setup.md`,
-   then unpause both job schedules.
+   create the alerts in `sql/03_alerts.sql`, apply `src/setup/01_grants.sql`, set up Genie with `docs/genie_setup.md`.
+   Both job schedules are already on (`pause_status: UNPAUSED` in `resources/jobs.yml`).
+   For Power BI follow `docs/powerbi_setup.md`.
 9. **Publish the app** (optional, free): share.streamlit.io > New app > this repo > `app/streamlit_app.py`. It runs in
    demo mode at once; add the secrets from `app/.streamlit/secrets.toml.example` for live data.
 
 ### GitHub Actions secrets
 
-`DATABRICKS_HOST`, `DATABRICKS_TOKEN` (User settings > Developer > Access tokens), `DATABRICKS_WAREHOUSE_ID`,
-`DATABRICKS_HTTP_PATH`, `NOTIFICATION_EMAIL`, `SLACK_WEBHOOK_URL` (free Slack incoming webhook, optional). CI (lint + tests +
-dbt parse) works without them; deploy, the data-health report and the Slack summary need them. Enable GitHub Pages (Settings > Pages > Source: GitHub Actions) for the report.
+`DATABRICKS_HOST`, `DATABRICKS_TOKEN` (User settings > Developer > Access tokens, scope `all-apis`), `DATABRICKS_WAREHOUSE_ID`,
+`NOTIFICATION_EMAIL`, and optionally `SLACK_WEBHOOK_URL` (free Slack incoming webhook). CI (lint + tests) works without them;
+the deploy and the Slack summary need them. The deploy workflow updates the same `dev` deployment you use from your laptop.
 
 ## Run it on a laptop (no Databricks needed)
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                                           # 18 tests on the bundled sample
+pytest -q                                           # 19 tests on the bundled sample
 streamlit run app/streamlit_app.py                  # the app in demo mode (pip install -r app/requirements.txt)
 python src/ml/monitor_drift.py --local-csv /path/to/olist_csvs --reference-end 2018-01-01 --current-start 2018-06-01
 python src/ml/train.py --local-csv /path/to/olist_csvs --no-mlflow
@@ -145,27 +147,29 @@ before the real gold tables exist.
 
 | Person | Role | Owns |
 | --- | --- | --- |
-| P1 | Lead + platform | workspace, Unity Catalog, GitHub, CI/CD, jobs, Slack (`databricks.yml`, `resources/`, `.github/`, `src/ops/`) |
+| P1 | Lead + platform | workspace, Unity Catalog, GitHub, CI/CD, jobs, Slack (`databricks.yml`, `resources/`, `.github/`, `scripts/`, `src/ops/`) |
 | P2 | Ingestion | upload, Auto Loader, simulator (`src/ingest/`, `src/pipeline/bronze.py`) |
-| P3 | Silver + quality | pipeline, expectations, quarantine, Elementary (`src/pipeline/silver.py`, `dq_summary.py`) |
-| P4 | Gold (dbt) | star schema, tests, docs (`dbt/`) |
-| P5 | BI + SQL | views, queries, dashboard, alerts, Genie, Streamlit app (`sql/`, `dashboards/`, `app/`) |
+| P3 | Silver + quality | pipeline, expectations, quarantine, run summary (`src/pipeline/silver.py`, `dq_summary.py`) |
+| P4 | Gold | star schema, MERGE, Z-order, data tests (`src/gold/build_gold.py`) |
+| P5 | BI + SQL | views, queries, dashboard, Power BI, alerts, Genie, Streamlit app (`sql/`, `dashboards/`, `docs/powerbi_setup.md`, `app/`) |
 | P6 | AI model | features, holidays, training, scoring, drift (`src/ml/`) |
 
-Day 1 contracts are already written: silver columns in `src/pipeline/silver.py`, gold columns in `dbt/models/gold/`.
+Day 1 contracts are already written: silver columns in `src/pipeline/silver.py`, gold columns in `src/gold/build_gold.py`.
 The day-by-day schedule is on pages 10–11 of the guide.
 
 ## Notes and known limits
 
-- The Databricks parts (pipeline, dbt, jobs) are written for Databricks Free Edition and serverless compute but
-  were not run against a live workspace while being written; the Python logic (simulator, features, holidays,
-  model, drift, app data, Slack message) is tested with `pytest`. Streamlit, Evidently, Kaggle and the Databricks
-  SQL connector were not installed where this was built, so those calls are written to their documented APIs. Expect small fixes on the first deploy. Common ones: pick the right catalog (step 2) and the
-  warehouse ID (step 4).
+- Everything runs on Databricks Free Edition with serverless compute: the daily job (5 tasks), the pipeline,
+  model training, the dashboard and the alerts. The Python logic (simulator, features, holidays, model, drift,
+  app data, Slack message) is also tested with `pytest` in CI.
+- Why no dbt: on Free Edition the job machines intermittently fail to read multi-file projects from workspace
+  files (the dbt task failed while copying the project), so the gold layer is one Spark SQL script run from the
+  Unity Catalog volume. It builds the same star schema and runs the same kind of tests (keys unique and not null,
+  relationships, value ranges, accepted values).
 - Free Edition limits: one 2X-Small SQL warehouse, up to 5 concurrent job tasks, serverless only, and inactive
   accounts may be deleted, so keep everything in this repo.
 - `fact_sales` loads incrementally (merge on `order_id, order_item_id`); a review that arrives later than its order
-  is picked up on the next full refresh (`dbt build --full-refresh`).
+  is picked up on the next full refresh (`build_gold.py --full-refresh`).
 
 ## Data licence
 

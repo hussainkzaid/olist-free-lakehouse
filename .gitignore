@@ -4,12 +4,8 @@ __pycache__/
 .ruff_cache/
 .venv/
 .databricks/
-dbt/target/
-dbt/dbt_packages/
-dbt/logs/
-edr_target/
+Claude outputs/
 data/
 *.zip
 .env
 app/.streamlit/secrets.toml
-Claude outputs/

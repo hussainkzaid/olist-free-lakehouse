@@ -1,8 +1,7 @@
 """Gold layer: builds the star schema with Spark SQL and runs the data tests.
 
-Same tables and the same tests as the dbt project in dbt/ (kept for local runs, CI and docs). This task
-exists because the Databricks dbt task copies the whole project out of workspace files, which fails on
-Free Edition; one Python file avoids that.
+One self-contained Python file (run from the Unity Catalog volume), so it works on Free Edition where
+job machines cannot reliably read multi-file projects from workspace files.
 
 Tables (catalog.gold): dim_date, dim_customer, dim_product, dim_store, fact_sales (incremental MERGE), v_sales
 Tests: unique / not-null keys, relationships, value ranges, accepted values -> gold.test_results; fails the task

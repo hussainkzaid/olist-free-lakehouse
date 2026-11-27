@@ -1,8 +1,8 @@
 """Daily Slack summary: pipeline health + AI risk, posted with a free Slack incoming webhook.
 
-Runs in GitHub Actions after the daily job (see .github/workflows/data-health-report.yml), so it does not
-depend on Databricks Free Edition's limited outbound internet. Needs secrets: SLACK_WEBHOOK_URL plus the
-Databricks SQL credentials. Create the webhook: api.slack.com/apps > Create app > Incoming Webhooks.
+Runs in GitHub Actions after the daily job (see .github/workflows/daily-summary.yml), so it does not
+depend on Databricks Free Edition's limited outbound internet. Uses the same secrets as the deploy
+workflow; SLACK_WEBHOOK_URL is optional (without it the summary is only printed in the run log). Create the webhook: api.slack.com/apps > Create app > Incoming Webhooks.
 """
 from __future__ import annotations
 

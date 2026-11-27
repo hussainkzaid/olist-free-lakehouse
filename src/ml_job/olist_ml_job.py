@@ -342,7 +342,7 @@ def top_reasons(model: Pipeline, X: pd.DataFrame, k: int = 3) -> pd.Series:
 
 
 # ---------------------------------------------------------------- from src/ml/local_gold.py
-"""Builds the gold tables in pandas straight from the Olist CSVs, mirroring the dbt models.
+"""Builds the gold tables in pandas straight from the Olist CSVs, mirroring src/gold/build_gold.py.
 
 Use it on Days 1-2 (before the real gold tables exist) and in tests / CI.
     gold = load_gold("path/to/olist_csv_folder")      # dict: fact_sales, dim_customer, dim_product, dim_store
