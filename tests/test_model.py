@@ -16,3 +16,12 @@ def test_scoring_open_orders(gold):
     assert out["risk_score"].between(0, 1).all()
     assert set(out["risk_band"]) <= {"low", "medium", "high"}
     assert out["order_id"].is_unique
+
+
+def test_bundled_ml_job_is_up_to_date():
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(root / "scripts" / "bundle_ml.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

@@ -18,6 +18,7 @@ declare -A MAP=(
 )
 for table in "${!MAP[@]}"; do
   echo "uploading ${MAP[$table]} -> ${DEST}/${table}/"
+  databricks fs mkdir "${DEST}/${table}"          # fs cp does not create folders in a volume
   databricks fs cp --overwrite "${SRC}/${MAP[$table]}" "${DEST}/${table}/${MAP[$table]}"
 done
 echo "done. Files are in /Volumes/${CATALOG}/landing/raw/olist/"

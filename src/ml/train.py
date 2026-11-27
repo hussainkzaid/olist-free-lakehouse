@@ -12,7 +12,11 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:  # Databricks Python tasks run the file with exec(), where __file__ is not set; sys.argv[0] holds its path
+    _HERE = Path(__file__).resolve().parent
+except NameError:
+    _HERE = Path(sys.argv[0]).resolve().parent
+sys.path.insert(0, str(_HERE))
 from features import FEATURES, LABEL, add_recent_context, add_seller_history, order_frame, seller_history, training_set  # noqa: E402
 from modeling import baseline_pipeline, best_threshold, boosted_pipeline, evaluate, fit, time_split  # noqa: E402
 
@@ -85,7 +89,10 @@ def main(argv=None):
         return summary
     import mlflow
     from mlflow.models import infer_signature
+    from pyspark.sql import SparkSession
     mlflow.set_registry_uri("databricks-uc")
+    user = SparkSession.builder.getOrCreate().sql("SELECT current_user()").collect()[0][0]
+    mlflow.set_experiment(f"/Users/{user}/olist_late_delivery")   # jobs have no default experiment
     name = f"{a.catalog}.ml.late_delivery"
     with mlflow.start_run(run_name=f"late_delivery_{summary['champion']}"):
         mlflow.log_params({"champion": summary["champion"], "threshold": summary["threshold"], "features": ",".join(FEATURES)})

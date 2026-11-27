@@ -77,7 +77,11 @@ Python 3.10+, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli
 3. **Get and upload the data**: `pip install kaggle && python scripts/download_data.py data/raw` (needs `~/.kaggle/kaggle.json`,
    or download the zip from Kaggle by hand), then `scripts/upload_raw.sh data/raw`
 4. **Find your SQL warehouse ID**: SQL Warehouses > your warehouse > Connection details (the last part of the HTTP path).
-5. **Deploy**: `databricks bundle deploy -t dev --var="warehouse_id=<ID>" --var="notification_email=<you@mail>"`
+5. **Upload the job scripts, then deploy** (the Python tasks run their scripts from the volume `landing/raw/code`,
+   because Free Edition job machines often fail to read workspace files):
+   `scripts\upload_code.cmd olist` (Windows) or `scripts/upload_code.sh` (Mac/Linux), then
+   `databricks bundle deploy -t dev --var="warehouse_id=<ID>" --var="notification_email=<you@mail>"`.
+   Run the upload again whenever you change a script.
 6. **Train the first model** (the daily job's scoring task needs a champion model):
    `databricks bundle run olist_train_model -t dev --var="warehouse_id=<ID>"`
    The first run needs gold tables, so run step 7 once first, then this, then step 7 again.

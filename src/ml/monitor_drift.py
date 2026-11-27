@@ -20,7 +20,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:  # Databricks Python tasks run the file with exec(), where __file__ is not set; sys.argv[0] holds its path
+    _HERE = Path(__file__).resolve().parent
+except NameError:
+    _HERE = Path(sys.argv[0]).resolve().parent
+sys.path.insert(0, str(_HERE))
 from features import CATEGORICAL, NUMERIC, add_recent_context, add_seller_history, order_frame, seller_history  # noqa: E402
 
 
@@ -60,13 +64,20 @@ def drift_table(ref: pd.DataFrame, cur: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_windows(gold, reference_end: str | None, current_start: str | None, days: int = 30):
+    """current   = orders from the last `days` days (or from --current-start)
+    reference = up to 365 days of orders before the current window, ending at the newest order that exists
+                before it (so a gap in the data, e.g. 2018 history + today's simulated orders, still works)"""
     orders = add_recent_context(order_frame(gold["fact_sales"], gold["dim_customer"], gold["dim_product"], gold["dim_store"]))
     orders = add_seller_history(orders, seller_history(orders))
     latest = orders["purchase_ts"].max()
     cur_start = pd.Timestamp(current_start) if current_start else latest - pd.Timedelta(days=days)
-    ref_end = pd.Timestamp(reference_end) if reference_end else cur_start - pd.Timedelta(days=90)
-    ref = orders[(orders["purchase_ts"] < ref_end) & (orders["purchase_ts"] >= ref_end - pd.Timedelta(days=365))]
     cur = orders[orders["purchase_ts"] >= cur_start]
+    before = orders[orders["purchase_ts"] < cur_start]
+    if reference_end:
+        ref_end = pd.Timestamp(reference_end)
+    else:
+        ref_end = before["purchase_ts"].max() + pd.Timedelta(seconds=1) if len(before) else cur_start
+    ref = before[(before["purchase_ts"] < ref_end) & (before["purchase_ts"] >= ref_end - pd.Timedelta(days=365))]
     return ref, cur
 
 
@@ -108,6 +119,11 @@ def main(argv=None):
         from train import load_gold_spark
         gold = load_gold_spark(a.catalog)
     ref, cur = build_windows(gold, a.reference_end, a.current_start)
+    print(f"reference window: {ref['purchase_ts'].min()} -> {ref['purchase_ts'].max()} ({len(ref)} orders)")
+    print(f"current window:   {cur['purchase_ts'].min()} -> {cur['purchase_ts'].max()} ({len(cur)} orders)")
+    if len(ref) < 50 or len(cur) < 50:
+        print("not enough orders in one of the windows (need 50+ each): drift check skipped")
+        return None
     table = drift_table(ref, cur)
     table["reference_rows"], table["current_rows"] = len(ref), len(cur)
     table["run_ts"] = datetime.now(timezone.utc).replace(tzinfo=None)

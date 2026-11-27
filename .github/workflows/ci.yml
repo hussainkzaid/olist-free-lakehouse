@@ -14,6 +14,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check .
+      - name: Single-file ML job is up to date with src/ml/
+        run: python scripts/bundle_ml.py --check
       - name: Unit tests (simulator, features, model on a 3,000-order sample)
         run: pytest -q
 

@@ -12,7 +12,11 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:  # Databricks Python tasks run the file with exec(), where __file__ is not set; sys.argv[0] holds its path
+    _HERE = Path(__file__).resolve().parent
+except NameError:
+    _HERE = Path(sys.argv[0]).resolve().parent
+sys.path.insert(0, str(_HERE))
 from features import FEATURES, add_recent_context, add_seller_history, open_orders, order_frame, seller_history  # noqa: E402
 from modeling import top_reasons  # noqa: E402
 

@@ -1,0 +1,103 @@
+resources:
+  jobs:
+    olist_daily:
+      name: olist-daily
+      description: Simulate new orders, load bronze/silver, build and test gold (Spark SQL), score late-delivery risk
+      schedule:
+        quartz_cron_expression: "0 0 3 * * ?"     # every day 03:00
+        timezone_id: Africa/Cairo
+        pause_status: PAUSED                      # unpause in the UI (or set UNPAUSED) when you are ready
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+      max_concurrent_runs: 1
+      performance_target: STANDARD          # nightly batch, no deadline: cheaper, starts in minutes
+      tags: {project: olist-free-lakehouse}
+      environments:
+        - environment_key: py
+          spec:
+            environment_version: "4"
+        - environment_key: ml
+          spec:
+            environment_version: "4"
+            dependencies:
+              - scikit-learn>=1.4
+              - lightgbm>=4.0
+              - mlflow>=2.14
+              - shap>=0.45
+              - holidays>=0.50
+      tasks:
+        - task_key: simulate_orders
+          environment_key: py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          spark_python_task:
+            python_file: ../src/ingest/simulate_orders.py
+            parameters: ["--catalog", "${var.catalog}", "--orders", "300"]
+
+        - task_key: lakeflow_pipeline
+          depends_on: [{task_key: simulate_orders}]
+          max_retries: 2
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.olist_pipeline.id}
+
+        - task_key: build_gold
+          depends_on: [{task_key: lakeflow_pipeline}]
+          environment_key: py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          spark_python_task:
+            python_file: ../src/gold/build_gold.py
+            parameters: ["--catalog", "${var.catalog}"]
+
+        - task_key: ml_score
+          depends_on: [{task_key: build_gold}]
+          environment_key: ml
+          max_retries: 2
+          spark_python_task:
+            python_file: ../src/ml/score.py
+            parameters: ["--catalog", "${var.catalog}"]
+
+        - task_key: dq_summary
+          depends_on: [{task_key: build_gold}]
+          environment_key: py
+          spark_python_task:
+            python_file: ../src/pipeline/dq_summary.py
+            parameters: ["--catalog", "${var.catalog}"]
+
+    olist_train_model:
+      name: olist-train-late-delivery-model
+      description: Weekly drift check (PSI + Evidently report) then retrain; registers a new model version in Unity Catalog
+      schedule:
+        quartz_cron_expression: "0 0 4 ? * SUN"
+        timezone_id: Africa/Cairo
+        pause_status: PAUSED
+      performance_target: STANDARD
+      tags: {project: olist-free-lakehouse}
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+      environments:
+        - environment_key: ml
+          spec:
+            environment_version: "4"
+            dependencies:
+              - scikit-learn>=1.4
+              - lightgbm>=4.0
+              - mlflow>=2.14
+              - shap>=0.45
+              - evidently>=0.4,<0.8
+              - holidays>=0.50
+      tasks:
+        - task_key: monitor_drift
+          environment_key: ml
+          spark_python_task:
+            python_file: ../src/ml/monitor_drift.py
+            parameters: ["--catalog", "${var.catalog}"]
+
+        - task_key: train
+          depends_on: [{task_key: monitor_drift}]
+          environment_key: ml
+          spark_python_task:
+            python_file: ../src/ml/train.py
+            parameters: ["--catalog", "${var.catalog}"]
