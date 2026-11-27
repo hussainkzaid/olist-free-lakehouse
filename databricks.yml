@@ -14,6 +14,16 @@ variables:
     description: Where failure e-mails go
     default: you@example.com
 
+# Teammates can see the jobs, runs, pipeline graph and the deployed code, but cannot run or change them.
+# Only GitHub's deploy (and the workspace owner) changes or runs anything.
+permissions:
+  - level: CAN_VIEW
+    group_name: data_engineers
+  - level: CAN_VIEW
+    group_name: data_scientists
+  - level: CAN_VIEW
+    group_name: analysts
+
 include:
   - resources/*.yml
 
