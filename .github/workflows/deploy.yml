@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency: deploy-prod
+concurrency: deploy-dev
 
 jobs:
   deploy:
@@ -15,8 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
-      - name: Deploy job, pipeline and code (prod target)
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Upload job scripts to the Unity Catalog volume
+        run: bash scripts/upload_code.sh
+      - name: Deploy job, pipeline and code (dev target)
         run: |
-          databricks bundle deploy -t prod \
+          databricks bundle deploy -t dev \
             --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}" \
             --var="notification_email=${{ secrets.NOTIFICATION_EMAIL }}"
