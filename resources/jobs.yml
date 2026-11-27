@@ -1,28 +1,28 @@
+# Python tasks run their scripts from the Unity Catalog volume (landing/raw/code), not from workspace files:
+# on Free Edition, job machines often fail to read workspace files (OSError 5 / 403), while volumes are reliable.
+# scripts/upload_code.cmd (Windows) or scripts/upload_code.sh copies the scripts there; run it before every deploy.
 resources:
   jobs:
     olist_daily:
       name: olist-daily
-      description: Simulate new orders, load bronze/silver, build and test gold with dbt, score late-delivery risk
+      description: Simulate new orders, load bronze/silver, build and test gold (Spark SQL), score late-delivery risk
       schedule:
         quartz_cron_expression: "0 0 3 * * ?"     # every day 03:00
         timezone_id: Africa/Cairo
-        pause_status: PAUSED                      # unpause in the UI (or set UNPAUSED) when you are ready
+        pause_status: UNPAUSED                      # unpause in the UI (or set UNPAUSED) when you are ready
       email_notifications:
         on_failure:
           - ${var.notification_email}
       max_concurrent_runs: 1
+      performance_target: STANDARD          # nightly batch, no deadline: cheaper, starts in minutes
+      tags: {project: olist-free-lakehouse}
       environments:
         - environment_key: py
           spec:
-            client: "2"
-        - environment_key: dbt
-          spec:
-            client: "2"
-            dependencies:
-              - dbt-databricks>=1.8,<2.0
+            environment_version: "4"
         - environment_key: ml
           spec:
-            client: "2"
+            environment_version: "4"
             dependencies:
               - scikit-learn>=1.4
               - lightgbm>=4.0
@@ -32,10 +32,10 @@ resources:
       tasks:
         - task_key: simulate_orders
           environment_key: py
-          max_retries: 2
+          max_retries: 3
           min_retry_interval_millis: 60000
           spark_python_task:
-            python_file: ../src/ingest/simulate_orders.py
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/simulate_orders.py
             parameters: ["--catalog", "${var.catalog}", "--orders", "300"]
 
         - task_key: lakeflow_pipeline
@@ -44,32 +44,31 @@ resources:
           pipeline_task:
             pipeline_id: ${resources.pipelines.olist_pipeline.id}
 
-        - task_key: dbt_build
+        - task_key: build_gold
           depends_on: [{task_key: lakeflow_pipeline}]
-          environment_key: dbt
-          max_retries: 1
-          dbt_task:
-            project_directory: ../dbt
-            warehouse_id: ${var.warehouse_id}
-            catalog: ${var.catalog}
-            schema: gold
-            commands:
-              - dbt deps
-              - dbt build --vars '{catalog: ${var.catalog}}'
-
-        - task_key: ml_score
-          depends_on: [{task_key: dbt_build}]
-          environment_key: ml
-          max_retries: 2
+          environment_key: py
+          max_retries: 3
+          min_retry_interval_millis: 60000
           spark_python_task:
-            python_file: ../src/ml/score.py
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/build_gold.py
             parameters: ["--catalog", "${var.catalog}"]
 
-        - task_key: dq_summary
-          depends_on: [{task_key: dbt_build}]
-          environment_key: py
+        - task_key: ml_score
+          depends_on: [{task_key: build_gold}]
+          environment_key: ml
+          max_retries: 3
+          min_retry_interval_millis: 60000
           spark_python_task:
-            python_file: ../src/pipeline/dq_summary.py
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/olist_ml_job.py      # all ML code in one file (see scripts/bundle_ml.py)
+            parameters: ["score", "--catalog", "${var.catalog}"]
+
+        - task_key: dq_summary
+          depends_on: [{task_key: build_gold}]
+          environment_key: py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          spark_python_task:
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/dq_summary.py
             parameters: ["--catalog", "${var.catalog}"]
 
     olist_train_model:
@@ -78,14 +77,16 @@ resources:
       schedule:
         quartz_cron_expression: "0 0 4 ? * SUN"
         timezone_id: Africa/Cairo
-        pause_status: PAUSED
+        pause_status: UNPAUSED
+      performance_target: STANDARD
+      tags: {project: olist-free-lakehouse}
       email_notifications:
         on_failure:
           - ${var.notification_email}
       environments:
         - environment_key: ml
           spec:
-            client: "2"
+            environment_version: "4"
             dependencies:
               - scikit-learn>=1.4
               - lightgbm>=4.0
@@ -96,13 +97,17 @@ resources:
       tasks:
         - task_key: monitor_drift
           environment_key: ml
+          max_retries: 3
+          min_retry_interval_millis: 60000
           spark_python_task:
-            python_file: ../src/ml/monitor_drift.py
-            parameters: ["--catalog", "${var.catalog}"]
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/olist_ml_job.py
+            parameters: ["drift", "--catalog", "${var.catalog}"]
 
         - task_key: train
           depends_on: [{task_key: monitor_drift}]
           environment_key: ml
+          max_retries: 3
+          min_retry_interval_millis: 60000
           spark_python_task:
-            python_file: ../src/ml/train.py
-            parameters: ["--catalog", "${var.catalog}"]
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/olist_ml_job.py
+            parameters: ["train", "--catalog", "${var.catalog}"]
