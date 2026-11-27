@@ -12,3 +12,4 @@ data/
 *.zip
 .env
 app/.streamlit/secrets.toml
+Claude outputs/
