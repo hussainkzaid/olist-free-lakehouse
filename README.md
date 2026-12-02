@@ -12,6 +12,9 @@ Every tool in the stack, by layer: [`docs/full_tool_stack.png`](docs/full_tool_s
 The illustrated guide in [`docs/Project3_Free_Lakehouse_Guide.pdf`](docs/Project3_Free_Lakehouse_Guide.pdf) explains every part with diagrams
 and charts.
 
+**Deliverables:** final report [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation
+[`docs/Presentation.pptx`](docs/Presentation.pptx) · Power BI report [`dashboards/olist_report.pbix`](dashboards/olist_report.pbix)
+
 ## How it works
 
 | Step | What happens | Where |
@@ -64,7 +67,8 @@ dashboards/README.md           dashboard build sheet
 dashboards/olist_report.pbix   Power BI report (Sales, Delivery & AI, Data health) on the gold layer
 tests/                         pytest (runs on a 3,000-order sample in tests/fixtures)
 .github/workflows/             CI (lint + tests), deploy (on every push to main), daily Slack summary
-docs/                          architecture + full tool stack diagrams, illustrated guide, Power BI and Genie setup
+docs/                          final report, presentation, architecture + tool stack diagrams, illustrated guide,
+                               Power BI and Genie setup, screenshots
 ```
 
 ## Set it up (about 1 hour)
