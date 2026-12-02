@@ -134,7 +134,7 @@ def tests(c: str) -> list[tuple[str, str, str]]:
         uniq("dim_product", "product_key"), notnull("dim_product", "category"),
         uniq("dim_store", "store_key"), uniq("dim_date", "date_key"),
         ("fact_sales is not empty", "error", f"SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 0 END FROM {G}.fact_sales"),
-        ("dimensions have locations (warn)", "warn",
+        ("dim_store has locations (warn)", "warn",
          f"SELECT count(*) FROM {G}.dim_store WHERE lat IS NULL"),
     ]
 

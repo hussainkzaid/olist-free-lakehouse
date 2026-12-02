@@ -45,4 +45,13 @@ def test_seller_history_uses_only_the_past(gold):
 
 def test_training_and_open_orders_do_not_overlap(gold):
     o = order_frame(gold["fact_sales"], gold["dim_customer"], gold["dim_product"], gold["dim_store"])
-    assert not set(training_set(o).order_id) & set(open_orders(o).order_id)
+    assert not set(training_set(o).order_id) & set(open_orders(o, max_age_days=None).order_id)
+
+
+def test_open_orders_ignores_old_undelivered_orders(gold):
+    """Orders that never got delivered years ago must not be scored as open forever."""
+    o = order_frame(gold["fact_sales"], gold["dim_customer"], gold["dim_product"], gold["dim_store"])
+    all_open = open_orders(o, max_age_days=None)
+    recent = open_orders(o, max_age_days=45)
+    assert len(all_open) > 0 and len(recent) < len(all_open)
+    assert (recent["purchase_ts"] >= o["purchase_ts"].max() - pd.Timedelta(days=45)).all()

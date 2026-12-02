@@ -1,7 +1,7 @@
 # Dashboard: "Olist sales, delivery & data health"
 
 Built in Databricks (Dashboards > Create dashboard). Run `sql/01_views.sql` first, then add these datasets
-(Data tab > Add SQL dataset). Each page below lists its tiles; the fastest way to build a page is to paste the
+(Data tab > Add SQL dataset; if you use the `workspace` catalog, replace `olist.` with `workspace.`). Each page below lists its tiles; the fastest way to build a page is to paste the
 listed tiles into the Genie box on the empty page and fix anything it gets wrong in the right-hand panel.
 
 | Dataset | SQL |

@@ -65,7 +65,7 @@ def demo_tables(sample_dir: Path = SAMPLE) -> dict[str, pd.DataFrame]:
                 .sort_values("late_pct", ascending=False).reset_index())
 
     model, summary, _ = train.run(g, valid_start="2018-03-01", test_start="2018-05-01")
-    risk = score_frame(model, g, summary["threshold"]).head(500)
+    risk = score_frame(model, g, summary["threshold"], max_age_days=None).head(500)   # 2018 sample: no age window
     stores = g["dim_store"][["store_key", "store_id"]]
     risk = risk.merge(stores, on="store_key", how="left").drop(columns="store_key")
 

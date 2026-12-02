@@ -103,9 +103,22 @@ def training_set(orders: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
-def open_orders(orders: pd.DataFrame) -> pd.DataFrame:
-    """Orders still on their way: the ones worth scoring."""
-    return orders[orders["delivered_customer_ts"].isna() & ~orders["order_status"].isin(["canceled", "unavailable"])].copy()
+OPEN_ORDER_MAX_AGE_DAYS = 45
+
+
+def open_orders(orders: pd.DataFrame, max_age_days: int | None = OPEN_ORDER_MAX_AGE_DAYS) -> pd.DataFrame:
+    """Orders still on their way: the ones worth scoring.
+
+    Only orders bought in the last `max_age_days` before the newest order in the data count. Without this,
+    the 2,965 historical orders that were never delivered (2016-2018) and every simulated order that never
+    closes would be scored forever, and the open-order list (and the high-risk alert) would grow every day.
+    The window is relative to the newest purchase, not today, so the 2018 demo sample still has open orders.
+    """
+    o = orders[orders["delivered_customer_ts"].isna() & ~orders["order_status"].isin(["canceled", "unavailable"])]
+    if max_age_days is not None and not orders.empty:
+        newest = orders["purchase_ts"].max()
+        o = o[o["purchase_ts"] >= newest - pd.Timedelta(days=max_age_days)]
+    return o.copy()
 
 
 def add_recent_context(orders: pd.DataFrame, history: pd.DataFrame | None = None, window_days: int = 30) -> pd.DataFrame:

@@ -59,7 +59,9 @@ def silver_with_quarantine(name, prepare, rules, keys, comment):
     @dlt.table(name=f"{S}.quarantine_{name}", comment=f"Rows of {name} that failed a data-quality rule",
                table_properties={"quality": "quarantine"})
     def _bad():
-        return prepare().filter(f"NOT ({all_rules(rules)})")
+        # coalesce: a rule that evaluates to NULL (e.g. NULL status, unparseable score) counts as failed,
+        # the same way expect_all_or_drop treats it, so such rows land here instead of vanishing
+        return prepare().filter(f"NOT coalesce(({all_rules(rules)}), false)")
 
 
 # ---------- orders ----------

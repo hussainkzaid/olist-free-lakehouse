@@ -1,6 +1,6 @@
 -- Views the dashboard and analysts use. Run once after the first successful job run
 -- (order_delivery_risk and dq_summary are created by the job's ml_score and dq_summary tasks).
-USE CATALOG olist;
+USE CATALOG olist;   -- using the built-in `workspace` catalog instead? change this one line
 
 CREATE OR REPLACE VIEW gold.v_monthly_revenue AS
 SELECT DATE_TRUNC('MONTH', date)          AS month,

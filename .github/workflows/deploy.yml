@@ -10,17 +10,19 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
+      OLIST_CATALOG: ${{ vars.OLIST_CATALOG || 'olist' }}   # repo variable; set to "workspace" if you use that catalog
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: databricks/setup-cli@main
+      - uses: databricks/setup-cli@v1.28.0   # pinned: bump on purpose, not by surprise
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - name: Upload job scripts to the Unity Catalog volume
-        run: bash scripts/upload_code.sh
+        run: bash scripts/upload_code.sh "$OLIST_CATALOG"
       - name: Deploy job, pipeline and code (dev target)
         run: |
           databricks bundle deploy -t dev \
+            --var="catalog=$OLIST_CATALOG" \
             --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}" \
             --var="notification_email=${{ secrets.NOTIFICATION_EMAIL }}"

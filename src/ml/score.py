@@ -17,15 +17,18 @@ try:  # Databricks Python tasks run the file with exec(), where __file__ is not 
 except NameError:
     _HERE = Path(sys.argv[0]).resolve().parent
 sys.path.insert(0, str(_HERE))
-from features import FEATURES, add_recent_context, add_seller_history, open_orders, order_frame, seller_history  # noqa: E402
+from features import FEATURES, OPEN_ORDER_MAX_AGE_DAYS, add_recent_context, add_seller_history, open_orders, order_frame, seller_history  # noqa: E402
 from modeling import top_reasons  # noqa: E402
 
 
-def score_frame(model, gold: dict[str, pd.DataFrame], threshold: float) -> pd.DataFrame:
+def score_frame(model, gold: dict[str, pd.DataFrame], threshold: float,
+                max_age_days: int | None = OPEN_ORDER_MAX_AGE_DAYS) -> pd.DataFrame:
+    """Score open orders. max_age_days=None scores every undelivered order (used by the 2018 demo sample)."""
     orders = add_recent_context(order_frame(gold["fact_sales"], gold["dim_customer"], gold["dim_product"], gold["dim_store"]))
-    todo = add_seller_history(open_orders(orders), seller_history(orders))   # full delivered history is fine here
+    todo = add_seller_history(open_orders(orders, max_age_days), seller_history(orders))   # full delivered history is fine here
     if todo.empty:
-        return pd.DataFrame(columns=["order_id", "risk_score", "risk_band", "top_reasons"])
+        return pd.DataFrame(columns=["order_id", "purchase_ts", "estimated_delivery_date", "customer_state", "store_key",
+                                     "risk_score", "risk_band", "top_reasons"])
     p = model.predict_proba(todo[FEATURES])[:, 1]
     out = pd.DataFrame({
         "order_id": todo["order_id"].values,
