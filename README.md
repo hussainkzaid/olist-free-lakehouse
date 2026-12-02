@@ -14,7 +14,7 @@ and charts.
 
 **Live demo app:** https://olist-lakehouse.streamlit.app (Streamlit Community Cloud, demo mode on a 3,000-order sample)
 
-**Deliverables:** final report [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation on the DEPI template
+**Deliverables:** technical documentation [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation on the DEPI template
 [`docs/Presentation.pptx`](docs/Presentation.pptx) (extended version: [`docs/Presentation_extended.pptx`](docs/Presentation_extended.pptx))
 · Power BI report [`dashboards/olist_report.pbix`](dashboards/olist_report.pbix)
 
