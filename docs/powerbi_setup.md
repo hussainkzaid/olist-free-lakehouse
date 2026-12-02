@@ -2,7 +2,9 @@
 
 Power BI Desktop is free on Windows. It reads the gold star schema from the Databricks SQL warehouse, so the
 report shows the same numbers as the Databricks dashboard. Publishing to the Power BI Service needs a paid licence;
-for the project, share the `.pbix` file and screenshots instead.
+for the project, share the `.pbix` file and screenshots instead. The finished report is in
+[`dashboards/olist_report.pbix`](../dashboards/olist_report.pbix); the revenue-by-month line is filtered to
+dates on or before 31 Aug 2018, because Sep–Oct 2018 hold only a handful of orders.
 
 ## 1. Connect
 
