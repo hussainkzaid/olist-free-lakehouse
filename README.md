@@ -12,6 +12,8 @@ Every tool in the stack, by layer: [`docs/full_tool_stack.png`](docs/full_tool_s
 The illustrated guide in [`docs/Project3_Free_Lakehouse_Guide.pdf`](docs/Project3_Free_Lakehouse_Guide.pdf) explains every part with diagrams
 and charts.
 
+**Live demo app:** https://olist-lakehouse.streamlit.app (Streamlit Community Cloud, demo mode on a 3,000-order sample)
+
 **Deliverables:** final report [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation
 [`docs/Presentation.pptx`](docs/Presentation.pptx) · Power BI report [`dashboards/olist_report.pbix`](dashboards/olist_report.pbix)
 
@@ -23,7 +25,7 @@ and charts.
 | 2. Bronze | Auto Loader copies only new files into tables, unchanged (all text + source file + load time) | `src/pipeline/bronze.py` |
 | 3. Silver | Lakeflow declarative pipeline: types, trimming, de-duplication, **expectations**; failing rows go to `quarantine_*` tables | `src/pipeline/silver.py` |
 | 4. Gold | Spark SQL builds the star schema (incremental `fact_sales` MERGE), Z-orders it and runs 23 data tests (results in `gold.test_results`) | `src/gold/build_gold.py` |
-| 5. Serve | SQL views, analytical queries (window functions, CTEs), Databricks dashboard, Power BI report, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/` (incl. `olist_report.pbix`), `docs/powerbi_setup.md`, `docs/genie_setup.md`, `app/` |
+| 5. Serve | SQL views, analytical queries (window functions, CTEs), Databricks dashboard, Power BI report, SQL alerts, Genie (plain-English questions), [Streamlit app](https://olist-lakehouse.streamlit.app) (free public demo) | `sql/`, `dashboards/` (incl. `olist_report.pbix`), `docs/powerbi_setup.md`, `docs/genie_setup.md`, `app/` |
 | 6. Monitor | Row counts / quarantine % per run (`gold.dq_summary`), test results and table freshness on the dashboard's Data health page, job e-mails, 3 SQL alerts, optional daily Slack summary | `src/pipeline/dq_summary.py`, `sql/`, `src/ops/notify_slack.py`, `.github/workflows/daily-summary.yml` |
 | 7. Predict | Late-delivery model with Brazilian holiday features (MLflow + Unity Catalog registry), daily scoring of open orders with reasons, weekly drift check (PSI + Evidently report) | `src/ml/` |
 | 8. Operate | One Lakeflow Job runs it all daily; Unity Catalog grants; GitHub Actions tests and deploys with Asset Bundles | `databricks.yml`, `resources/`, `.github/workflows/` |
