@@ -12,7 +12,7 @@ jobs:
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
       DATABRICKS_HTTP_PATH: /sql/1.0/warehouses/${{ secrets.DATABRICKS_WAREHOUSE_ID }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}   # optional: without it the summary is only printed below
-      OLIST_CATALOG: olist
+      OLIST_CATALOG: ${{ vars.OLIST_CATALOG || 'olist' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

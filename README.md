@@ -97,14 +97,16 @@ Python 3.10+, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli
 ### GitHub Actions secrets
 
 `DATABRICKS_HOST`, `DATABRICKS_TOKEN` (User settings > Developer > Access tokens, scope `all-apis`), `DATABRICKS_WAREHOUSE_ID`,
-`NOTIFICATION_EMAIL`, and optionally `SLACK_WEBHOOK_URL` (free Slack incoming webhook). CI (lint + tests) works without them;
+`NOTIFICATION_EMAIL`, and optionally `SLACK_WEBHOOK_URL` (free Slack incoming webhook). If you use the `workspace`
+catalog instead of `olist`, also add the repository **variable** `OLIST_CATALOG=workspace` (Settings > Secrets and
+variables > Actions > Variables); the deploy, CI and Slack workflows read it. CI (lint + tests) works without them;
 the deploy and the Slack summary need them. The deploy workflow updates the same `dev` deployment you use from your laptop.
 
 ## Run it on a laptop (no Databricks needed)
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                                           # 19 tests on the bundled sample
+pytest -q                                           # 20 tests on the bundled sample
 streamlit run app/streamlit_app.py                  # the app in demo mode (pip install -r app/requirements.txt)
 python src/ml/monitor_drift.py --local-csv /path/to/olist_csvs --reference-end 2018-01-01 --current-start 2018-06-01
 python src/ml/train.py --local-csv /path/to/olist_csvs --no-mlflow
@@ -168,8 +170,12 @@ The day-by-day schedule is on pages 10–11 of the guide.
   relationships, value ranges, accepted values).
 - Free Edition limits: one 2X-Small SQL warehouse, up to 5 concurrent job tasks, serverless only, and inactive
   accounts may be deleted, so keep everything in this repo.
-- `fact_sales` loads incrementally (merge on `order_id, order_item_id`); a review that arrives later than its order
-  is picked up on the next full refresh (`build_gold.py --full-refresh`).
+- `fact_sales` loads incrementally (merge on `order_id, order_item_id`); a review or payment that arrives later than its
+  order is picked up by the weekly full rebuild (first task of `olist_train_model`, `build_gold.py --full-refresh`).
+- Only orders bought in the 45 days before the newest order are scored as open (`OPEN_ORDER_MAX_AGE_DAYS` in
+  `src/ml/features.py`), so the 2,965 historical orders that were never delivered and old simulated orders that never
+  close do not pile up in `gold.order_delivery_risk`.
+- Rows that break a silver rule go to `quarantine_*` even when the rule evaluates to NULL (for example a missing status).
 
 ## Data licence
 

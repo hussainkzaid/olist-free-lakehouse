@@ -28,7 +28,7 @@ jobs:
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: databricks/setup-cli@main
+      - uses: databricks/setup-cli@v1.28.0   # pinned: bump on purpose, not by surprise
       - name: Validate bundle
         if: ${{ env.DATABRICKS_TOKEN != '' }}
-        run: databricks bundle validate -t dev --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}"
+        run: databricks bundle validate -t dev --var="catalog=${{ vars.OLIST_CATALOG || 'olist' }}" --var="warehouse_id=${{ secrets.DATABRICKS_WAREHOUSE_ID }}"

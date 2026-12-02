@@ -73,7 +73,7 @@ resources:
 
     olist_train_model:
       name: olist-train-late-delivery-model
-      description: Weekly drift check (PSI + Evidently report) then retrain; registers a new model version in Unity Catalog
+      description: Weekly full rebuild of fact_sales, drift check (PSI + Evidently report), then retrain; registers a new model version in Unity Catalog
       schedule:
         quartz_cron_expression: "0 0 4 ? * SUN"
         timezone_id: Africa/Cairo
@@ -84,6 +84,9 @@ resources:
         on_failure:
           - ${var.notification_email}
       environments:
+        - environment_key: py
+          spec:
+            environment_version: "4"
         - environment_key: ml
           spec:
             environment_version: "4"
@@ -95,7 +98,18 @@ resources:
               - evidently>=0.4,<0.8
               - holidays>=0.50
       tasks:
+        # The daily job loads fact_sales incrementally (new order/item rows only), so a review or payment
+        # that arrives after its order is missed until a full rebuild. Rebuild once a week before training.
+        - task_key: gold_full_refresh
+          environment_key: py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          spark_python_task:
+            python_file: dbfs:/Volumes/${var.catalog}/landing/raw/code/build_gold.py
+            parameters: ["--catalog", "${var.catalog}", "--full-refresh"]
+
         - task_key: monitor_drift
+          depends_on: [{task_key: gold_full_refresh}]
           environment_key: ml
           max_retries: 3
           min_retry_interval_millis: 60000

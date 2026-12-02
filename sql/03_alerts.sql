@@ -1,5 +1,5 @@
 -- Queries for Databricks SQL alerts (SQL editor > Alerts > Create alert). Each returns one value.
-USE CATALOG olist;
+USE CATALOG olist;   -- using the built-in `workspace` catalog instead? change this one line
 
 -- Alert A: quarantine spike. Trigger when value > 2 (more than 2% of a table's rows failed rules in the last run)
 SELECT MAX(quarantine_pct) AS value

@@ -1,5 +1,5 @@
 -- Analytical queries (window functions + CTEs). Each one feeds a dashboard tile.
-USE CATALOG olist;
+USE CATALOG olist;   -- using the built-in `workspace` catalog instead? change this one line
 
 -- 1. Month-over-month revenue growth
 SELECT month, revenue,
