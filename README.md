@@ -14,8 +14,13 @@ and charts.
 
 **Live demo app:** https://olist-lakehouse.streamlit.app (Streamlit Community Cloud, demo mode on a 3,000-order sample)
 
-**Deliverables:** final report [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation
-[`docs/Presentation.pptx`](docs/Presentation.pptx) · Power BI report [`dashboards/olist_report.pbix`](dashboards/olist_report.pbix)
+**Deliverables:** final report [`docs/Final_Report.pdf`](docs/Final_Report.pdf) · presentation on the DEPI template
+[`docs/Presentation.pptx`](docs/Presentation.pptx) (extended version: [`docs/Presentation_extended.pptx`](docs/Presentation_extended.pptx))
+· Power BI report [`dashboards/olist_report.pbix`](dashboards/olist_report.pbix)
+
+| Sales | Delivery & AI | Daily job |
+| --- | --- | --- |
+| ![Sales dashboard](docs/screenshots/01_dashboard_sales_top.jpg) | ![Delivery and AI dashboard](docs/screenshots/03_dashboard_delivery_ai_top.jpg) | ![Daily job run](docs/screenshots/07_daily_job_run_graph.jpg) |
 
 ## How it works
 
@@ -69,7 +74,7 @@ dashboards/README.md           dashboard build sheet
 dashboards/olist_report.pbix   Power BI report (Sales, Delivery & AI, Data health) on the gold layer
 tests/                         pytest (runs on a 3,000-order sample in tests/fixtures)
 .github/workflows/             CI (lint + tests), deploy (on every push to main), daily Slack summary
-docs/                          final report, presentation, architecture + tool stack diagrams, illustrated guide,
+docs/                          final report, presentations, team roles, architecture + tool stack diagrams, illustrated guide,
                                Power BI and Genie setup, screenshots
 ```
 
@@ -153,19 +158,21 @@ before the real gold tables exist.
 - Honest limit: lateness here is driven a lot by events outside the data (strikes, peak seasons), so expect a
   useful ranking, not precise predictions. Retrain weekly with the `olist_train_model` job.
 
-## Team plan (1 week, 6 people)
+## Team 228
 
-| Person | Role | Owns |
+| Member | Role | Owns |
 | --- | --- | --- |
-| P1 | Lead + platform | workspace, Unity Catalog, GitHub, CI/CD, jobs, Slack (`databricks.yml`, `resources/`, `.github/`, `scripts/`, `src/ops/`) |
-| P2 | Ingestion | upload, Auto Loader, simulator (`src/ingest/`, `src/pipeline/bronze.py`) |
-| P3 | Silver + quality | pipeline, expectations, quarantine, run summary (`src/pipeline/silver.py`, `dq_summary.py`) |
-| P4 | Gold | star schema, MERGE, Z-order, data tests (`src/gold/build_gold.py`) |
-| P5 | BI + SQL | views, queries, dashboard, Power BI, alerts, Genie, Streamlit app (`sql/`, `dashboards/`, `docs/powerbi_setup.md`, `app/`) |
-| P6 | AI model | features, holidays, training, scoring, drift (`src/ml/`) |
+| Hussain Kamel Refat Zaid (Team Leader) | Lead + platform | workspace, Unity Catalog, GitHub, CI/CD, jobs, Slack (`databricks.yml`, `resources/`, `.github/`, `scripts/`, `src/ops/`) |
+| Mazen Ahmed Ahmed Elnaghy | Ingestion | upload, Auto Loader, simulator (`src/ingest/`, `src/pipeline/bronze.py`) |
+| Aya Khaled Hamed Saleh | Silver + quality | pipeline, expectations, quarantine, run summary (`src/pipeline/silver.py`, `dq_summary.py`) |
+| AbdulMoneim Yasser AbdulMoneim Badr | Gold | star schema, MERGE, Z-order, data tests (`src/gold/build_gold.py`) |
+| Alaa Ebaid Abdelaziz Ahmed | BI + SQL | views, queries, dashboard, Power BI, alerts, Genie, Streamlit app (`sql/`, `dashboards/`, `docs/powerbi_setup.md`, `app/`) |
+| Ahmed Khaled Abdelsattar Gebreel | AI model | features, holidays, training, scoring, drift (`src/ml/`) |
 
-Day 1 contracts are already written: silver columns in `src/pipeline/silver.py`, gold columns in `src/gold/build_gold.py`.
-The day-by-day schedule is on pages 10–11 of the guide.
+Who presents what, and how each member prepares: [`docs/team/Team228_Roles.pdf`](docs/team/Team228_Roles.pdf),
+[`docs/team/Team228_Study_and_Tasks.pdf`](docs/team/Team228_Study_and_Tasks.pdf).
+Day 1 contracts (silver columns in `src/pipeline/silver.py`, gold columns in `src/gold/build_gold.py`) let all six work
+in parallel; the day-by-day schedule is on pages 10–11 of the guide.
 
 ## Notes and known limits
 
