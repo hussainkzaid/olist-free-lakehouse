@@ -20,7 +20,7 @@ and charts.
 | 2. Bronze | Auto Loader copies only new files into tables, unchanged (all text + source file + load time) | `src/pipeline/bronze.py` |
 | 3. Silver | Lakeflow declarative pipeline: types, trimming, de-duplication, **expectations**; failing rows go to `quarantine_*` tables | `src/pipeline/silver.py` |
 | 4. Gold | Spark SQL builds the star schema (incremental `fact_sales` MERGE), Z-orders it and runs 23 data tests (results in `gold.test_results`) | `src/gold/build_gold.py` |
-| 5. Serve | SQL views, analytical queries (window functions, CTEs), Databricks dashboard, Power BI report, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/`, `docs/powerbi_setup.md`, `docs/genie_setup.md`, `app/` |
+| 5. Serve | SQL views, analytical queries (window functions, CTEs), Databricks dashboard, Power BI report, SQL alerts, Genie (plain-English questions), Streamlit app (free public demo) | `sql/`, `dashboards/` (incl. `olist_report.pbix`), `docs/powerbi_setup.md`, `docs/genie_setup.md`, `app/` |
 | 6. Monitor | Row counts / quarantine % per run (`gold.dq_summary`), test results and table freshness on the dashboard's Data health page, job e-mails, 3 SQL alerts, optional daily Slack summary | `src/pipeline/dq_summary.py`, `sql/`, `src/ops/notify_slack.py`, `.github/workflows/daily-summary.yml` |
 | 7. Predict | Late-delivery model with Brazilian holiday features (MLflow + Unity Catalog registry), daily scoring of open orders with reasons, weekly drift check (PSI + Evidently report) | `src/ml/` |
 | 8. Operate | One Lakeflow Job runs it all daily; Unity Catalog grants; GitHub Actions tests and deploys with Asset Bundles | `databricks.yml`, `resources/`, `.github/workflows/` |
@@ -61,6 +61,7 @@ app/                           Streamlit app (demo mode + live Databricks mode)
 scripts/                       download_data.py (Kaggle API), upload_raw.sh, upload_code.cmd/.sh, bundle_ml.py
 sql/                           views, analysis queries, alert queries
 dashboards/README.md           dashboard build sheet
+dashboards/olist_report.pbix   Power BI report (Sales, Delivery & AI, Data health) on the gold layer
 tests/                         pytest (runs on a 3,000-order sample in tests/fixtures)
 .github/workflows/             CI (lint + tests), deploy (on every push to main), daily Slack summary
 docs/                          architecture + full tool stack diagrams, illustrated guide, Power BI and Genie setup
@@ -90,7 +91,8 @@ Python 3.10+, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli
 8. **Finish in the UI**: run `sql/01_views.sql`, build the dashboard from `dashboards/README.md`,
    create the alerts in `sql/03_alerts.sql`, apply `src/setup/01_grants.sql`, set up Genie with `docs/genie_setup.md`.
    Both job schedules are already on (`pause_status: UNPAUSED` in `resources/jobs.yml`).
-   For Power BI follow `docs/powerbi_setup.md`.
+   The finished Power BI report is `dashboards/olist_report.pbix` (open it in Power BI Desktop and press Refresh,
+   signing in with your own Databricks token); `docs/powerbi_setup.md` explains how it was built.
 9. **Publish the app** (optional, free): share.streamlit.io > New app > this repo > `app/streamlit_app.py`. It runs in
    demo mode at once; add the secrets from `app/.streamlit/secrets.toml.example` for live data.
 
